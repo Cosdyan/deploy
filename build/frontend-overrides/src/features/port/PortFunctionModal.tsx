@@ -28,7 +28,7 @@ export default function PortFunctionModal(props:Props) {
   <label className="block text-sm">目标地址<Input value={address} onChange={e=>setAddress(e.target.value)} placeholder="IP 地址或域名"/></label>
   <label className="block text-sm">目标端口<Input type="number" min={1} max={65535} value={targetPort} onChange={e=>setTargetPort(e.target.value)}/></label>
   <label className="block text-sm">转发协议<select aria-label="转发协议" className="mt-1 w-full rounded-md border bg-background p-2" value={protocol} onChange={e=>setProtocol(e.target.value)}><option value="ALL">TCP 和 UDP</option><option value="TCP">TCP</option><option value="UDP">UDP</option></select></label>
-  {sent&&<p role="status">{rule?.status==="failed"?"转发执行失败，请检查任务日志":rule?.status==="success"||rule?.status==="running"?"转发已生效":"转发任务已提交，正在执行…"}</p>}
+  {sent&&<p role="status">{rule?.status==="failed"?"转发执行失败，请检查任务日志":rule?.status==="successful"?"转发已生效":"转发任务已提交，正在执行…"}</p>}
   {error&&<p role="alert" className="text-destructive">{error}</p>}
   </div>}
  </ModalShell>;
