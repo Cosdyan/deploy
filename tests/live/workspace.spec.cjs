@@ -87,3 +87,32 @@ test('port policy survives save, page reload and reopening on mobile', async ({p
   expect(errors).toEqual([]);
  } catch(error) {console.error('Port policy failure at',page.url(),error); console.error('Page content:',await page.locator('body').innerText().catch(()=>'<unavailable>')); throw error;} finally {try {await gql('mutation($id:Int!){deletePort(id:$id)}',{id:pid});} catch(cleanupError) {console.warn('Port cleanup failed:',String(cleanupError));}}
 });
+
+test('mobile native forwarding rejects invalid target port without submitting a job',async({page})=>{
+ page.setDefaultTimeout(10000);
+ const login=await page.request.post('/api/token',{form:{username:'admin@example.invalid',password:'ci_test_password_123'}});
+ const {access_token}=await login.json();
+ const gql=async(query,variables={})=>{
+  const response=await page.request.post('/api/graphql',{headers:{Authorization:'Bearer '+access_token},data:{query,variables}});
+  const result=await response.json();expect(result.errors).toBeUndefined();return result.data;
+ };
+ const sid=(await gql('{servers{id name}}')).servers.find(s=>s.name==='CI SSH target').id;
+ await gql('mutation($s:Int!){addPort(serverId:$s,num:18097)}',{s:sid});
+ const pid=(await gql('query($s:Int!){port(serverId:$s,num:18097){id}}',{s:sid})).port.id;
+ await page.addInitScript(token=>{localStorage.setItem('i18nextLng','zh');localStorage.setItem('auth',JSON.stringify({token,permissions:{is_superuser:true}}));},access_token);
+ try{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/app/servers/'+sid+'/ports');
+  await page.getByRole('button',{name:'端口 18097 操作',exact:true}).click();
+  await page.getByRole('button',{name:'更改功能',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'原生端口转发',exact:true}).click();
+  await dialog.getByLabel('目标地址',{exact:true}).fill('192.0.2.10');
+  await dialog.getByLabel('目标端口',{exact:true}).fill('0');
+  await dialog.getByRole('button',{name:'应用转发',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText('1–65535');
+  expect((await gql('query($p:Int!){portForwardRule(portId:$p){id}}',{p:pid})).portForwardRule).toBeNull();
+  await dialog.getByRole('button',{name:'返回',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'部署服务',exact:true})).toBeVisible();
+ }finally{try{await gql('mutation($p:Int!){deletePort(id:$p)}',{p:pid});}catch(e){console.warn('Fixture cleanup failed',String(e));}}
+});
